@@ -1,0 +1,109 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>TG InitData + API Test</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; padding: 16px; }
+    textarea { width: 100%; height: 160px; }
+    pre { white-space: pre-wrap; word-break: break-word; background: #f6f6f6; padding: 10px; border-radius: 6px; }
+    .ok { color: green; }
+    .warn { color: #c77d00; }
+    .err { color: #b00020; }
+    label { font-weight: 600; display: block; margin: 12px 0 6px; }
+    button { padding: 10px 14px; border: none; border-radius: 6px; background: #2ea44f; color: white; cursor: pointer; }
+    button:disabled { background: #9aa0a6; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <h2>Telegram Mini App Debug + API Test</h2>
+  <p>Status: <span id="status">Loading…</span></p>
+
+  <label>Raw initData (copy this for curl)</label>
+  <textarea id="raw" readonly></textarea>
+
+  <label>initDataUnsafe (parsed)</label>
+  <pre id="unsafe"></pre>
+
+  <label>API Base URL</label>
+  <input id="apiBase" type="text" style="width:100%;" placeholder="https://your-domain.com/api" />
+
+  <div style="margin-top:12px;">
+    <button id="btnInitial" disabled>Call /initial</button>
+  </div>
+
+  <label>API Response</label>
+  <pre id="resp"></pre>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    const statusEl = document.getElementById('status');
+    const rawEl = document.getElementById('raw');
+    const unsafeEl = document.getElementById('unsafe');
+    const apiBaseEl = document.getElementById('apiBase');
+    const btnInitial = document.getElementById('btnInitial');
+    const respEl = document.getElementById('resp');
+
+    function setStatus(msg, cls) { statusEl.textContent = msg; statusEl.className = cls || ''; }
+
+    function setDefaults() {
+      // Optional: prefill with your local or deployed API base
+      apiBaseEl.value = apiBaseEl.value || "http://127.0.0.1:8080/api";
+    }
+
+    function showInitData() {
+      const raw = tg?.initData || '';
+      const unsafe = tg?.initDataUnsafe || {};
+      rawEl.value = raw || '(empty)';
+      unsafeEl.textContent = JSON.stringify(unsafe, null, 2);
+      if (!raw) {
+        setStatus('No initData present. Open this page via a Telegram web_app button.', 'warn');
+        btnInitial.disabled = true;
+      } else {
+        setStatus('initData received from Telegram. Ready.', 'ok');
+        btnInitial.disabled = false;
+      }
+    }
+
+    async function callInitial() {
+      respEl.textContent = 'Calling /initial…';
+      const base = apiBaseEl.value.replace(/\/+$/, ''); // trim trailing slash
+      const url = base + "/initial"; // your backend subapp mounted at /api → endpoint is /api/initial
+      const body = { init_data: tg.initData };
+      try {
+        const r = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          credentials: "omit",
+        });
+        const text = await r.text();
+        respEl.textContent = text;
+        if (r.ok) {
+          setStatus('Initial OK (validated by server).', 'ok');
+        } else {
+          setStatus('Initial failed: ' + r.status, 'err');
+        }
+      } catch (e) {
+        setStatus('Network error: ' + (e?.message || String(e)), 'err');
+        respEl.textContent = String(e);
+      }
+    }
+
+    (function init() {
+      setDefaults();
+      if (!tg) {
+        setStatus('Telegram WebApp SDK not available. Are you inside Telegram?', 'warn');
+        return;
+      }
+      try {
+        tg.ready();
+      } catch {}
+      showInitData();
+      btnInitial.addEventListener('click', callInitial);
+    })();
+  </script>
+</body>
+</html>
