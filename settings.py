@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     bot_token: Optional[str] = None
     admin_id: Optional[int] = None
 
-    public_webapp_url: str = "https://your-domain.com/miniapp/index.html"
+    public_webapp_url: str = "https://sphr2k.github.io/tg-group-buy-bot/"
 
     timezone_name: str = "Europe/Amsterdam"
     deadline_format: str = '%Y-%m-%d %H:%M'
